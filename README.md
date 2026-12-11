@@ -25,7 +25,7 @@ React app and turns `api/ensemble.py` into a Python function at `/api/ensemble`.
 | `src/lib/engine.js` | The hourly simulation (runs in the browser). |
 | `api/ensemble.py` | Python ensemble: 1,000 weeks at once, P(n), α/β rates, master equation, entropy, price histogram. |
 | `src/screens/` | Start, Build, Predict, Run and Results screens. |
-| `src/lib/results.js` | Week summary for the Results screen, and the share link (`#r=…`, no server needed). |
+| `src/lib/results.js` | Week summary for the Results screen, and the short share link (`#…`, no server needed). |
 | `src/lib/fil.js` | Filipino text, keyed by the English text. Wrap new text in `tr('…')` (see `src/lib/i18n.js`) and add its Filipino here. |
 | `src/components/` | Header/stage, map, charts. |
 | `src/art/` | Landscape artwork (SVG). |

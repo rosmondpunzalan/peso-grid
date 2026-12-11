@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { TYPES, GRIDS, GRID_KEYS, SITES, STATES, EVENTS, QUESTIONS, PRICE_CAP, alertOf, toXY, questionsFor, priceGrid } from '../lib/model.js';
+import { TYPES, GRIDS, GRID_KEYS, SITES, STATES, EVENTS, PRICE_CAP, WEEK, alertOf, toXY, priceGrid } from '../lib/model.js';
 import { createSim, step, distribution, entropy } from '../lib/engine.js';
-import { summarize } from '../lib/results.js';
+import { summarize, scoreRows } from '../lib/results.js';
 import { Screen, Icon, pg } from '../components/ui.jsx';
 import PhMap from '../components/PhMap.jsx';
 import { SupplyDemandChart, PriceChart, Bars } from '../components/Charts.jsx';
 import { useT } from '../lib/i18n.js';
 
-const WEEK = 24 * 7;
 const fmt = n => Math.round(n).toLocaleString('en-US');
 const sgn = n => (n > 0.5 ? '+' : n < -0.5 ? '−' : '') + fmt(Math.abs(n));
 
@@ -22,33 +21,21 @@ function track(sim, extra, ev) {
   if (h === 15) extra.flow15 += Math.sign(Math.round(sim.flow.lv));
 }
 
-// Each row's answer `a` is [English text, slots], so it can be shown in any language later (also from a share link)
-function score(sim, extra, answers) {
+// The right option for each question so far (null = not known yet, -1 = not one of the options)
+function findTruth(sim, extra) {
   const done = sim.t >= WEEK;
-  const keys = Object.keys(sim.grids), grid = GRIDS[priceGrid(keys)].name;
+  const keys = Object.keys(sim.grids);
   const ent = Object.fromEntries(keys.map(g => [g, entropy(distribution(sim.grids[g].counts))]));
   const lowest = keys.reduce((a, g) => (ent[g] < ent[a] ? g : a));
   const setter = Object.entries(extra.setter).sort((a, b) => b[1] - a[1])[0]?.[0];
   const priceBand = p => (p < 8 ? 0 : p < 14 ? 1 : p < PRICE_CAP ? 2 : 3);
-  const truth = [
+  return [
     extra.firstRed ? GRID_KEYS.indexOf(extra.firstRed) : (done ? 3 : null),
     done ? priceBand(extra.topPrice) : null,
     done ? { coal: 0, gas: 1, geo: 2, diesel: 3 }[setter] ?? -1 : null,
     done ? (extra.flow15 > 0 ? 0 : extra.flow15 < 0 ? 1 : 2) : null,
     done ? GRID_KEYS.indexOf(lowest) : null,
   ];
-  const rows = questionsFor(keys).map(q => {
-    const i = QUESTIONS.indexOf(q), mine = answers[i], name = [q.short, { grid }];
-    if (mine == null) return { q: name, a: ['No answer given'], s: 'open' };
-    if (truth[i] == null) return { q: name, a: ["You said {mine}. Checked at week's end.", { mine: q.opts[mine] }], s: 'open' };
-    const real = truth[i] >= 0 ? q.opts[truth[i]] : 'another plant';
-    return { q: name, a: ['You said {mine}. Answer: {real}.', { mine: q.opts[mine], real }], s: mine === truth[i] ? 'ok' : 'no' };
-  });
-  const guess = answers.hours ?? 12;
-  rows.push(done
-    ? { q: 'Red Alert hours', a: ['You said {mine} h. It was {real} h.', { mine: guess, real: sim.redHours }], s: Math.abs(guess - sim.redHours) <= 3 ? 'ok' : 'no' }
-    : { q: 'Red Alert hours', a: ['You said {mine} h. {real} h so far.', { mine: guess, real: sim.redHours }], s: 'open' });
-  return rows;
 }
 
 export default function Run({ stage, go, music, setMusic, keys: inPlay, week, fleet, answers, onFinish }) {
@@ -117,9 +104,9 @@ export default function Run({ stage, go, music, setMusic, keys: inPlay, week, fl
     }
   };
 
-  const rows = score(s, extra, answers);
-  const done = s.t >= WEEK;
-  const finish = () => { week.current.ev = ev; onFinish(summarize(s, rows, extra.evSeen)); };
+  const done = s.t >= WEEK, truth = findTruth(s, extra);
+  const rows = scoreRows(keys, answers, truth, s.redHours, done);
+  const finish = () => { week.current.ev = ev; onFinish(summarize(s, answers, truth, extra.evSeen)); };
   const back = () => { if (window.confirm(tr('Go back to your predictions? This week will be discarded, and a new one starts when you lock in again.'))) go('predict'); };
   const right = (<>
     <div className="icon-btn dk" style={{ fontSize: 14 }}>{tr('Day {d}', { d: day })} · {String(hour).padStart(2, '0')}:00</div>
@@ -210,10 +197,10 @@ export default function Run({ stage, go, music, setMusic, keys: inPlay, week, fl
               <div className="muted small" style={{ display: 'flex', gap: 12 }}>{keys.map(g => <span key={g} style={{ color: GRIDS[g].line }}>— {GRIDS[g].name}</span>)}</div>
             </>)}
             {side === 'preds' && (<>
-              {rows.map((r, i) => (
+              {rows.map(([q, a, ok], i) => (
                 <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 13, paddingBottom: 6, borderBottom: '1px solid #1B2E24' }}>
-                  <span style={{ width: 24, textAlign: 'center', color: r.s === 'ok' ? '#8CC5F5' : r.s === 'no' ? '#F5A86E' : '#9DB3A6' }}>{r.s === 'ok' ? '✓' : r.s === 'no' ? '✗' : '…'}</span>
-                  <span>{tr(r.q)}<span className="muted" style={{ display: 'block', fontSize: 12 }}>{tr(r.a)}</span></span>
+                  <span style={{ width: 24, textAlign: 'center', color: ok === 'ok' ? '#8CC5F5' : ok === 'no' ? '#F5A86E' : '#9DB3A6' }}>{ok === 'ok' ? '✓' : ok === 'no' ? '✗' : '…'}</span>
+                  <span>{tr(q)}<span className="muted" style={{ display: 'block', fontSize: 12 }}>{tr(a)}</span></span>
                 </div>
               ))}
               <button className="primary" style={{ minHeight: 44, fontSize: 14, marginTop: 'auto', ...(done ? { background: 'transparent', border: '1px solid #F5B53D', color: '#F5B53D' } : {}) }} onClick={runEnsemble}>{tr('Run 1,000-week ensemble (Python)')}</button>

@@ -15,7 +15,7 @@ const presetFleet = () => Object.fromEntries(GRID_KEYS.map(g => [g, { ...GRIDS[g
 
 export default function App() {
   const stage = useStage();
-  const fromLink = useState(resultsFromUrl)[0];     // someone opened a shared results link (#r=...)
+  const fromLink = useState(resultsFromUrl)[0];     // someone opened a shared results link (#...)
   const [screen, setScreen] = useState(fromLink ? 'results' : 'start');
   const [results, setResults] = useState(fromLink);
   const [shared, setShared] = useState(!!fromLink);

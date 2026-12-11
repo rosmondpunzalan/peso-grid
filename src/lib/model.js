@@ -55,6 +55,8 @@ export const GRIDS = {
     desc: 'Hydro heavy, so dry spells hit it hard.' },
 };
 
+export const WEEK = 24 * 7;         // hours in a game
+
 // Hourly demand shape (fraction of P), hour 0..23.
 export const DEMAND_SHAPE = [0.62, 0.58, 0.56, 0.55, 0.56, 0.6, 0.68, 0.76, 0.84, 0.9, 0.95, 0.98, 1, 1, 0.99, 0.97, 0.94, 0.93, 0.95, 0.92, 0.86, 0.78, 0.7, 0.65];
 export const DEMAND_NOISE = 0.015;  // Gaussian sigma as a fraction of demand
