@@ -1,21 +1,60 @@
+import { useState } from 'react';
 import { PRICE_CAP } from '../lib/model.js';
 import { useT } from '../lib/i18n.js';
 
-// Rolling line chart of supply and demand (last N hours)
-export function SupplyDemandChart({ supply, demand }) {
+// Round axis values that cover lo..hi in about four steps, e.g. 1,500 / 2,000 / 2,500
+function niceTicks(lo, hi) {
+  const raw = Math.max(hi - lo, 1) / 4, pow = 10 ** Math.floor(Math.log10(raw));
+  const size = [1, 2, 2.5, 5, 10].find(m => m * pow >= raw) * pow;
+  const from = Math.floor(lo / size), to = Math.max(Math.ceil(hi / size), from + 1);
+  return Array.from({ length: to - from + 1 }, (_, i) => (from + i) * size);
+}
+
+const HOURS = 24;   // width of the chart: the line grows to the right on day 1, then scrolls
+const clock = t => `${String(t % 24).padStart(2, '0')}:00`;
+const mw = v => Math.round(v).toLocaleString('en-US');
+const Key = ({ color }) => <span style={{ width: 14, height: 3, borderRadius: 2, background: color, flex: 'none' }} />;
+
+// Line chart of supply and demand. Both lists end at the same hour; start = hours since the week began at the first point.
+// Text and dots are HTML on top of the SVG, because the SVG stretches to fill the panel and would distort them.
+export function SupplyDemandChart({ supply, demand, start, supplyName = 'Supply' }) {
   const tr = useT();
-  const all = supply.concat(demand);
-  if (!all.length) return null;
-  const hi = Math.max(...all) * 1.04, lo = Math.min(...all) * 0.92;
-  const n = Math.max(supply.length, 2);
-  const X = i => 20 + i * (560 / (n - 1)), Y = v => 170 - ((v - lo) / (hi - lo)) * 150;
-  const pts = a => a.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+  const [hover, setHover] = useState(null);
+  if (!supply.length) return null;
+  const series = [{ name: supplyName, short: 'Supply', color: '#5AA9F0', values: supply }, { name: 'Demand', short: 'Demand', color: '#F5B53D', values: demand }];
+  const all = supply.concat(demand), ticks = niceTicks(Math.min(...all), Math.max(...all));
+  const lo = ticks[0], hi = ticks[ticks.length - 1], last = supply.length - 1;
+  const X = i => (i / (HOURS - 1)) * 100, Y = v => 100 - ((v - lo) / (hi - lo)) * 100;   // % of the plot
+  const hours = Array.from({ length: HOURS }, (_, i) => i).filter(i => (start + i) % 4 === 0);
+  const at = hover == null ? last : Math.min(hover, last);
+  const move = e => { const b = e.currentTarget.getBoundingClientRect(); setHover(Math.max(0, Math.round((e.clientX - b.left) / b.width * (HOURS - 1)))); };
+  const text = { position: 'absolute', fontSize: 11, lineHeight: '14px', whiteSpace: 'nowrap' };
   return (
-    <svg viewBox="0 0 600 190" preserveAspectRatio="none" style={{ width: '100%', flex: 1, minHeight: 140, height: 0, display: 'block' }} role="img" aria-label={tr('Supply and demand over the last 24 hours')}>
-      {[20, 95, 170].map(y => <line key={y} x1="20" x2="580" y1={y} y2={y} stroke={y === 170 ? '#36503F' : '#25392F'} vectorEffect="non-scaling-stroke" />)}
-      <polyline points={pts(supply)} fill="none" stroke="#5AA9F0" strokeWidth="3" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
-      <polyline points={pts(demand)} fill="none" stroke="#F5B53D" strokeWidth="3" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
-    </svg>
+    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '4px 14px', fontSize: 12 }}>
+        <span className="muted">{tr('Power (MW)')}</span>
+        <span style={{ display: 'flex', gap: 14, color: '#C3D4CA' }}>{series.map(s => <span key={s.name} style={{ display: 'flex', alignItems: 'center', gap: 6 }}><Key color={s.color} />{tr(s.name)}</span>)}</span>
+      </div>
+      <div style={{ flex: 1, minHeight: 100, position: 'relative', margin: '0 16px 0 50px', touchAction: 'pan-y' }} onPointerMove={move} onPointerDown={move} onPointerLeave={() => setHover(null)}
+        role="img" aria-label={`${tr('Supply and demand over the last 24 hours')}. ${series.map(s => `${tr(s.name)} ${mw(s.values[last])} MW`).join(', ')}`}>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible' }} aria-hidden="true">
+          {hours.map(i => <line key={start + i} x1={X(i)} x2={X(i)} y1="0" y2="100" stroke={(start + i) % 24 ? '#1B2E24' : '#36503F'} vectorEffect="non-scaling-stroke" />)}
+          {ticks.map((v, i) => <line key={v} x1="0" x2="100" y1={Y(v)} y2={Y(v)} stroke={i ? '#25392F' : '#5B6E63'} vectorEffect="non-scaling-stroke" />)}
+          {hover != null && <line x1={X(at)} x2={X(at)} y1="0" y2="100" stroke="#9DB3A6" vectorEffect="non-scaling-stroke" />}
+          {series.map(s => <polyline key={s.name} points={s.values.map((v, i) => `${X(i).toFixed(2)},${Y(v).toFixed(2)}`).join(' ')} fill="none" stroke={s.color} strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />)}
+        </svg>
+        {ticks.map(v => <span key={v} className="muted" style={{ ...text, right: '100%', marginRight: 8, top: `${Y(v)}%`, transform: 'translateY(-50%)' }}>{mw(v)}</span>)}
+        {hours.map(i => <span key={start + i} className="muted" style={{ ...text, top: '100%', marginTop: 6, left: `${X(i)}%`, transform: 'translateX(-50%)', ...((start + i) % 24 ? {} : { color: '#EAF2EC', fontWeight: 600 }) }}>{(start + i) % 24 ? clock(start + i) : tr('Day {d}', { d: (start + i) / 24 + 1 })}</span>)}
+        {series.map(s => <span key={s.name} style={{ position: 'absolute', left: `${X(at)}%`, top: `${Y(s.values[at])}%`, width: 12, height: 12, margin: '-6px 0 0 -6px', borderRadius: '50%', background: s.color, border: '2px solid #12221B' }} />)}
+        {hover != null && (
+          <div style={{ position: 'absolute', zIndex: 1, top: 0, [X(at) > 50 ? 'right' : 'left']: `calc(${X(at) > 50 ? 100 - X(at) : X(at)}% + 12px)`, pointerEvents: 'none', whiteSpace: 'nowrap', background: '#1B2E24', border: '1px solid #36503F', borderRadius: 10, padding: '8px 10px', fontSize: 12, display: 'flex', flexDirection: 'column', gap: 3 }}>
+            <span className="muted">{tr('Day {d}', { d: Math.floor((start + at) / 24) + 1 })} · {clock(start + at)}</span>
+            {series.map(s => <span key={s.name} style={{ display: 'flex', alignItems: 'center', gap: 6 }}><Key color={s.color} /><b>{mw(s.values[at])} MW</b><span className="muted">{tr(s.short)}</span></span>)}
+          </div>
+        )}
+      </div>
+      <div className="muted" style={{ textAlign: 'center', fontSize: 12, margin: '14px 16px 0 50px' }}>{tr('Hour of the day')}</div>
+    </div>
   );
 }
 

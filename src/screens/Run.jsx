@@ -167,9 +167,8 @@ export default function Run({ stage, go, music, setMusic, keys: inPlay, week, fl
               <h3 style={{ fontSize: 15 }}>{tr('Supply vs demand, last 24 hours')}</h3>
               {!solo && <div style={{ display: 'flex', gap: 4 }}>{[['ph', 'Philippines'], ...keys.map(g => [g, GRIDS[g].name])].map(([k, l]) => <button key={k} className={`chip-btn ${chartTab === k ? 'on' : ''}`} style={{ minHeight: 32, fontSize: 12 }} onClick={() => setChartTab(k)}>{tr(l)}</button>)}</div>}
             </div>
-            <SupplyDemandChart supply={supply} demand={demand} />
-            <div className="muted" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}><span>{tr('earlier')}</span><span>{tr('now')}</span></div>
-            <div className="muted" style={{ display: 'flex', gap: 14, fontSize: 12 }}><span style={{ color: '#5AA9F0' }}>— {tr('Supply')} S(t)</span><span style={{ color: '#F5B53D' }}>— {tr('Demand')} D(t)</span></div>
+            {/* A grid's supply line counts power shared over the HVDC links; for the whole country that cancels out */}
+            <SupplyDemandChart supply={supply} demand={demand} start={s.t - supply.length} supplyName={solo || chartTab === 'ph' ? 'Supply' : 'Supply incl. shared power'} />
           </section>
         </div>
 

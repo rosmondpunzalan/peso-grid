@@ -135,7 +135,7 @@ export const FIL = {
   'Supply': 'Supply', 'Demand': 'Demand', 'Δ net': 'Δ net', 'Price': 'Presyo', '₱32 cap': '₱32 cap', 'cap': 'cap',
   'Supply vs demand, last 24 hours': 'Supply vs demand, huling 24 oras',
   'Supply and demand over the last 24 hours': 'Supply at demand sa huling 24 oras', 'Price per grid over the last 24 hours': 'Presyo ng bawat grid sa huling 24 oras',
-  'earlier': 'kanina', 'now': 'ngayon',
+  'Power (MW)': 'Kuryente (MW)', 'Hour of the day': 'Oras ng araw', 'Supply incl. shared power': 'Supply kasama ang ibinahagi',
   'Homes with power': 'Bahay na may kuryente', 'Dark = rotating brownout': 'Madilim = brownout',
   'Run 1,000-week ensemble (Python)': '1,000-linggong ensemble (Python)',
   'Week over · see results →': 'Tapos na · tingnan ang resulta →',
