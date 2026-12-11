@@ -3,8 +3,8 @@ import { useEffect, useRef } from 'react';
 // Background music. Put royalty-free tracks in public/music/ with these names.
 // Browsers only allow sound after the user clicks something, so playback starts on the first click.
 export const TRACKS = [
-  { name: 'Upbeat chiptune', src: '/music/chiptune.mp3' },
-  { name: 'Calm lo-fi', src: '/music/lofi.mp3' }
+    { name: 'Calm lo-fi', src: '/music/lofi.mp3' },
+  { name: 'Upbeat chiptune', src: '/music/chiptune.mp3' }
 ];
 
 export function useMusic({ on, volume, track }) {
