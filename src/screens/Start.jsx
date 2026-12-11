@@ -77,12 +77,10 @@ export default function Start({ stage, go, music, setMusic, settings, setSetting
                   <span style={{ fontWeight: 600 }}>{tr('Music')}</span>
                   <input type="checkbox" checked={music} onChange={e => setMusic(e.target.checked)} style={{ width: 22, height: 22, accentColor: '#F5B53D' }} />
                 </label>
-                {[['volume', 'Music volume'], ['sfx', 'Sound effects']].map(([k, l]) => (
-                  <label key={k} style={{ fontSize: 13, color: '#C3D4CA' }}>
-                    <span style={{ display: 'flex', justifyContent: 'space-between' }}><span>{tr(l)}</span><span>{settings[k]}%</span></span>
-                    <input type="range" min="0" max="100" value={settings[k]} onChange={e => set(k, Number(e.target.value))} style={{ width: '100%', accentColor: '#F5B53D' }} />
-                  </label>
-                ))}
+                <label style={{ fontSize: 13, color: '#C3D4CA' }}>
+                  <span style={{ display: 'flex', justifyContent: 'space-between' }}><span>{tr('Music volume')}</span><span>{settings.volume}%</span></span>
+                  <input type="range" min="0" max="100" value={settings.volume} onChange={e => set('volume', Number(e.target.value))} style={{ width: '100%', accentColor: '#F5B53D' }} />
+                </label>
                 {GROUPS.map(g => (
                   <div key={g.k}>
                     <div style={{ fontSize: 13, color: '#C3D4CA', marginBottom: 8 }}>{tr(g.label)}</div>

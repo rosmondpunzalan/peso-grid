@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { TYPES, GRIDS, GRID_KEYS, SITES, STATES, EVENTS, QUESTIONS, PRICE_CAP, alertOf, toXY } from '../lib/model.js';
+import { TYPES, GRIDS, GRID_KEYS, SITES, STATES, EVENTS, QUESTIONS, PRICE_CAP, alertOf, toXY, questionsFor, priceGrid } from '../lib/model.js';
 import { createSim, step, distribution, entropy } from '../lib/engine.js';
 import { summarize } from '../lib/results.js';
 import { Screen, Icon, pg } from '../components/ui.jsx';
@@ -15,32 +15,34 @@ const sgn = n => (n > 0.5 ? '+' : n < -0.5 ? '−' : '') + fmt(Math.abs(n));
 function track(sim, extra, ev) {
   const h = (sim.t - 1) % 24;
   for (const k in ev) if (ev[k]) extra.evSeen.add(k);
-  for (const g of GRID_KEYS) if (!extra.firstRed && sim.grids[g].now.rel < 0) extra.firstRed = g;
-  extra.luzonMax = Math.max(extra.luzonMax, sim.grids.luzon.now.price);
-  if (h === 19) { const p = sim.grids.luzon.now.price; extra.setter[p >= PRICE_CAP ? 'cap' : (TYPES.find(t => t.run === p)?.k || '?')] = (extra.setter[p >= PRICE_CAP ? 'cap' : (TYPES.find(t => t.run === p)?.k || '?')] || 0) + 1; }
+  const keys = Object.keys(sim.grids), p = sim.grids[priceGrid(keys)].now.price;
+  for (const g of keys) if (!extra.firstRed && sim.grids[g].now.rel < 0) extra.firstRed = g;
+  extra.topPrice = Math.max(extra.topPrice, p);
+  if (h === 19) { extra.setter[p >= PRICE_CAP ? 'cap' : (TYPES.find(t => t.run === p)?.k || '?')] = (extra.setter[p >= PRICE_CAP ? 'cap' : (TYPES.find(t => t.run === p)?.k || '?')] || 0) + 1; }
   if (h === 15) extra.flow15 += Math.sign(Math.round(sim.flow.lv));
 }
 
 // Each row's answer `a` is [English text, slots], so it can be shown in any language later (also from a share link)
 function score(sim, extra, answers) {
   const done = sim.t >= WEEK;
-  const ent = Object.fromEntries(GRID_KEYS.map(g => [g, entropy(distribution(sim.grids[g].counts))]));
-  const lowest = GRID_KEYS.reduce((a, g) => (ent[g] < ent[a] ? g : a), 'luzon');
+  const keys = Object.keys(sim.grids), grid = GRIDS[priceGrid(keys)].name;
+  const ent = Object.fromEntries(keys.map(g => [g, entropy(distribution(sim.grids[g].counts))]));
+  const lowest = keys.reduce((a, g) => (ent[g] < ent[a] ? g : a));
   const setter = Object.entries(extra.setter).sort((a, b) => b[1] - a[1])[0]?.[0];
   const priceBand = p => (p < 8 ? 0 : p < 14 ? 1 : p < PRICE_CAP ? 2 : 3);
   const truth = [
     extra.firstRed ? GRID_KEYS.indexOf(extra.firstRed) : (done ? 3 : null),
-    done ? priceBand(extra.luzonMax) : null,
+    done ? priceBand(extra.topPrice) : null,
     done ? { coal: 0, gas: 1, geo: 2, diesel: 3 }[setter] ?? -1 : null,
     done ? (extra.flow15 > 0 ? 0 : extra.flow15 < 0 ? 1 : 2) : null,
     done ? GRID_KEYS.indexOf(lowest) : null,
   ];
-  const rows = QUESTIONS.map((q, i) => {
-    const mine = answers[i];
-    if (mine == null) return { q: q.short, a: ['No answer given'], s: 'open' };
-    if (truth[i] == null) return { q: q.short, a: ["You said {mine}. Checked at week's end.", { mine: q.opts[mine] }], s: 'open' };
+  const rows = questionsFor(keys).map(q => {
+    const i = QUESTIONS.indexOf(q), mine = answers[i], name = [q.short, { grid }];
+    if (mine == null) return { q: name, a: ['No answer given'], s: 'open' };
+    if (truth[i] == null) return { q: name, a: ["You said {mine}. Checked at week's end.", { mine: q.opts[mine] }], s: 'open' };
     const real = truth[i] >= 0 ? q.opts[truth[i]] : 'another plant';
-    return { q: q.short, a: ['You said {mine}. Answer: {real}.', { mine: q.opts[mine], real }], s: mine === truth[i] ? 'ok' : 'no' };
+    return { q: name, a: ['You said {mine}. Answer: {real}.', { mine: q.opts[mine], real }], s: mine === truth[i] ? 'ok' : 'no' };
   });
   const guess = answers.hours ?? 12;
   rows.push(done
@@ -49,7 +51,7 @@ function score(sim, extra, answers) {
   return rows;
 }
 
-export default function Run({ stage, go, music, setMusic, week, fleet, answers, onFinish }) {
+export default function Run({ stage, go, music, setMusic, keys: inPlay, week, fleet, answers, onFinish }) {
   const tr = useT();
   const [tab, setTab] = useState(0);
   const [side, setSide] = useState('events');
@@ -61,10 +63,13 @@ export default function Run({ stage, go, music, setMusic, week, fleet, answers, 
   const [, setTick] = useState(0);
   // The week lives in App, so coming back from Results shows the finished week instead of starting over
   if (!week.current) {
-    week.current = { sim: createSim(fleet), extra: { firstRed: null, luzonMax: 0, setter: {}, flow15: 0, evSeen: new Set() } };
+    week.current = { sim: createSim(fleet, inPlay), extra: { firstRed: null, topPrice: 0, setter: {}, flow15: 0, evSeen: new Set() } };
     step(week.current.sim, ev); track(week.current.sim, week.current.extra, ev);
   }
   const { sim: s, extra } = week.current;
+  const keys = Object.keys(s.grids), solo = keys.length === 1;   // the grids in this week
+  const place = solo ? GRIDS[keys[0]].name : 'Philippines';
+  const events = EVENTS.filter(e => !solo || e.k !== 'cut');     // a grid on its own has no HVDC links to cut
 
   // The live loop: one in-game hour per second at 1x; stops at the end of the week
   const evRef = useRef(ev); evRef.current = ev;
@@ -79,21 +84,21 @@ export default function Run({ stage, go, music, setMusic, week, fleet, answers, 
 
   const N = g => s.grids[g].now;
   const hour = (s.t - 1) % 24, day = Math.floor((s.t - 1) / 24) + 1;
-  const sumHist = f => s.grids.luzon.hist[f].map((_, i) => GRID_KEYS.reduce((a, g) => a + s.grids[g].hist[f][i], 0));
+  const sumHist = f => s.grids[keys[0]].hist[f].map((_, i) => keys.reduce((a, g) => a + s.grids[g].hist[f][i], 0));
   const supply = chartTab === 'ph' ? sumHist('S') : s.grids[chartTab].hist.S;
   const demand = chartTab === 'ph' ? sumHist('D') : s.grids[chartTab].hist.D;
 
-  const regions = Object.fromEntries(GRID_KEYS.map(g => { const a = alertOf(N(g).rel); return [g, { fill: a.fill, stroke: a.stroke }]; }));
-  const dots = GRID_KEYS.flatMap(g => TYPES.filter(t => s.grids[g].built[t.k]).map(t => {
+  const regions = Object.fromEntries(GRID_KEYS.map(g => { if (!keys.includes(g)) return [g, { fill: '#15261E', stroke: '#25392F' }]; const a = alertOf(N(g).rel); return [g, { fill: a.fill, stroke: a.stroke }]; }));
+  const dots = keys.flatMap(g => TYPES.filter(t => s.grids[g].built[t.k]).map(t => {
     const [x, y] = toXY(...SITES[g][t.k][0]);
     return { x, y, color: t.color, ring: s.grids[g].online[t.k] < s.grids[g].built[t.k] };
   }));
 
   // Homes grid: 100 squares split by each grid's share of demand; dark = rotating brownout
-  const totP = GRID_KEYS.reduce((a, g) => a + GRIDS[g].P, 0);
+  const totP = keys.reduce((a, g) => a + GRIDS[g].P, 0);
   let left = 100; const squares = [], homes = [];
-  GRID_KEYS.forEach((g, ix) => {
-    const n = ix === GRID_KEYS.length - 1 ? left : Math.round(GRIDS[g].P / totP * 100); left -= n;
+  keys.forEach((g, ix) => {
+    const n = ix === keys.length - 1 ? left : Math.round(GRIDS[g].P / totP * 100); left -= n;
     const now = N(g), dark = now.delta < 0 ? Math.max(1, Math.round(Math.min(1, -now.delta / now.D) * n)) : 0;
     const order = [...Array(n).keys()].sort((a, b) => ((a * 37 + s.t * 11) % n) - ((b * 37 + s.t * 11) % n));
     const off = new Set(order.slice(0, dark));
@@ -104,7 +109,7 @@ export default function Run({ stage, go, music, setMusic, week, fleet, answers, 
   const runEnsemble = async () => {
     setEns({ loading: true });
     try {
-      const r = await fetch('/api/ensemble', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fleet, events: ev, weeks: 1000 }) });
+      const r = await fetch('/api/ensemble', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fleet: Object.fromEntries(keys.map(g => [g, s.grids[g].built])), events: ev, weeks: 1000 }) });
       if (!r.ok) throw new Error(tr('The API answered {status}', { status: r.status }));
       setEns(await r.json());
     } catch (e) {
@@ -125,30 +130,30 @@ export default function Run({ stage, go, music, setMusic, week, fleet, answers, 
   </>);
 
   return (
-    <Screen stage={stage} step={3} go={go} back={back} music={music} setMusic={setMusic} right={right} tabs={['Map', 'Grids', 'Chart', 'Events']} tab={tab} setTab={setTab}>
+    <Screen stage={stage} step={3} go={go} back={back} music={music} setMusic={setMusic} right={right} tabs={['Map', solo ? 'Grid' : 'Grids', 'Chart', 'Events']} tab={tab} setTab={setTab}>
       <main className="main" style={{ display: 'flex', flexDirection: stage.phone ? 'column' : 'row', gap: 14 }}>
 
         <section className={`panel ${pg(tab, 0)}`} style={{ flex: stage.phone ? 1 : '0 0 360px', display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <h2 style={{ fontSize: 17 }}>{tr('Philippines, live')}</h2>
-            <span style={{ fontSize: 12, color: '#F5B53D', fontWeight: 600 }}>{EVENTS.filter(e => ev[e.k]).map(e => tr(e.name)).join(', ') || tr('No events')}</span>
+            <h2 style={{ fontSize: 17 }}>{tr('{place}, live', { place })}</h2>
+            <span style={{ fontSize: 12, color: '#F5B53D', fontWeight: 600 }}>{events.filter(e => ev[e.k]).map(e => tr(e.name)).join(', ') || tr('No events')}</span>
           </div>
-          <PhMap regions={regions} dots={dots} flows={s.flow} label={tr('The three grids coloured by market state, with plants and power flows')} />
+          <PhMap regions={regions} dots={dots} flows={s.flow} zoom={solo ? keys[0] : null} label={solo ? tr('{grid} coloured by market state, with its plants', { grid: place }) : tr('The three grids coloured by market state, with plants and power flows')} />
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 12px', fontSize: 12 }} className="muted">
             {[['#F08A3C', 'Shortage'], ['#F5D33D', 'Thin'], ['#5AA9F0', 'Surplus']].map(([c, l]) => <span key={l} style={{ display: 'flex', alignItems: 'center', gap: 5 }}><span style={{ width: 11, height: 11, borderRadius: 3, background: c }} />{tr(l)}</span>)}
-            <span>— {tr('power flow')}</span><span>◌ {tr('tripped plant')}</span>
+            {!solo && <span>— {tr('power flow')}</span>}<span>◌ {tr('tripped plant')}</span>
           </div>
         </section>
 
         <div className={pg(tab, 1, 2)} style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div className={pg(tab, 1)} style={{ display: 'grid', gridTemplateColumns: stage.phone ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)', gap: 10 }}>
-            {[['PH SUPPLY', fmt(GRID_KEYS.reduce((a, g) => a + N(g).S, 0)) + ' MW', '#8CC5F5'], ['PH DEMAND', fmt(GRID_KEYS.reduce((a, g) => a + N(g).D, 0)) + ' MW', '#F5B53D'],
-              ['RED ALERT HOURS', `${s.redHours} h`, s.redHours ? '#F5A86E' : '#8CC5F5'], ['INTER-GRID FLOW', fmt(Math.abs(s.flow.lv) + Math.abs(s.flow.vm)) + ' MW', '#FFD27A']].map(([l, v, c]) => (
+          <div className={pg(tab, 1)} style={{ display: 'grid', gridTemplateColumns: solo ? 'repeat(3, 1fr)' : stage.phone ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)', gap: 10 }}>
+            {[[solo ? 'SUPPLY' : 'PH SUPPLY', fmt(keys.reduce((a, g) => a + N(g).S, 0)) + ' MW', '#8CC5F5'], [solo ? 'DEMAND' : 'PH DEMAND', fmt(keys.reduce((a, g) => a + N(g).D, 0)) + ' MW', '#F5B53D'],
+              ['RED ALERT HOURS', `${s.redHours} h`, s.redHours ? '#F5A86E' : '#8CC5F5'], ...(solo ? [] : [['INTER-GRID FLOW', fmt(Math.abs(s.flow.lv) + Math.abs(s.flow.vm)) + ' MW', '#FFD27A']])].map(([l, v, c]) => (
               <div key={l} className="panel" style={{ padding: '10px 12px' }}><div className="label">{tr(l)}</div><div style={{ fontSize: stage.phone ? 16 : 19, fontWeight: 700, marginTop: 4, color: c }}>{v}</div></div>
             ))}
           </div>
-          <div className={pg(tab, 1)} style={{ display: 'grid', gridTemplateColumns: stage.phone ? '1fr' : 'repeat(3, 1fr)', gap: 10 }}>
-            {GRID_KEYS.map(g => {
+          <div className={pg(tab, 1)} style={{ display: 'grid', gridTemplateColumns: stage.phone || solo ? '1fr' : 'repeat(3, 1fr)', gap: 10 }}>
+            {keys.map(g => {
               const n = N(g), a = alertOf(n.rel), p = distribution(s.grids[g].counts);
               return (
                 <section key={g} className="panel" style={{ borderTop: `4px solid ${a.stroke}`, padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -156,9 +161,9 @@ export default function Run({ stage, go, music, setMusic, week, fleet, answers, 
                     <h3 style={{ fontSize: 17 }}>{GRIDS[g].name}</h3>
                     <span style={{ borderRadius: 7, padding: '4px 8px', fontSize: 10, fontWeight: 700, background: a.bg, color: a.fg }}>{tr(a.label)}</span>
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: stage.phone ? 'repeat(4, auto)' : '1fr auto', gap: '4px 8px', fontSize: 12 }}>
-                    <span className="muted">{tr('Supply')}</span><span style={{ color: '#8CC5F5', textAlign: 'right' }}>{fmt(n.S)} MW</span>
-                    <span className="muted">{tr('Demand')}</span><span style={{ color: '#F5B53D', textAlign: 'right' }}>{fmt(n.D)} MW</span>
+                  <div style={{ display: 'grid', gridTemplateColumns: stage.phone || solo ? 'repeat(4, auto)' : '1fr auto', gap: '4px 8px', fontSize: 12 }}>
+                    {!solo && <><span className="muted">{tr('Supply')}</span><span style={{ color: '#8CC5F5', textAlign: 'right' }}>{fmt(n.S)} MW</span>
+                    <span className="muted">{tr('Demand')}</span><span style={{ color: '#F5B53D', textAlign: 'right' }}>{fmt(n.D)} MW</span></>}
                     <span className="muted">{tr('Δ net')}</span><span style={{ color: a.text, textAlign: 'right', fontWeight: 700 }}>{sgn(n.delta)} MW</span>
                     <span className="muted">{tr('Price')}</span><span style={{ textAlign: 'right', fontWeight: 700 }}>{n.price >= PRICE_CAP ? tr('₱32 cap') : `₱${n.price.toFixed(2)}`}</span>
                   </div>
@@ -173,7 +178,7 @@ export default function Run({ stage, go, music, setMusic, week, fleet, answers, 
           <section className={`panel ${pg(tab, 2)}`} style={{ flex: 1, minHeight: 200, display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
               <h3 style={{ fontSize: 15 }}>{tr('Supply vs demand, last 24 hours')}</h3>
-              <div style={{ display: 'flex', gap: 4 }}>{[['ph', 'Philippines'], ...GRID_KEYS.map(g => [g, GRIDS[g].name])].map(([k, l]) => <button key={k} className={`chip-btn ${chartTab === k ? 'on' : ''}`} style={{ minHeight: 32, fontSize: 12 }} onClick={() => setChartTab(k)}>{tr(l)}</button>)}</div>
+              {!solo && <div style={{ display: 'flex', gap: 4 }}>{[['ph', 'Philippines'], ...keys.map(g => [g, GRIDS[g].name])].map(([k, l]) => <button key={k} className={`chip-btn ${chartTab === k ? 'on' : ''}`} style={{ minHeight: 32, fontSize: 12 }} onClick={() => setChartTab(k)}>{tr(l)}</button>)}</div>}
             </div>
             <SupplyDemandChart supply={supply} demand={demand} />
             <div className="muted" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}><span>{tr('earlier')}</span><span>{tr('now')}</span></div>
@@ -187,7 +192,7 @@ export default function Run({ stage, go, music, setMusic, week, fleet, answers, 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(20, 1fr)', gap: 2 }}>
               {squares.map((q, i) => <span key={i} style={{ aspectRatio: '1', borderRadius: 2, background: q.off ? '#1C2A24' : q.color, boxShadow: q.off ? `inset 0 0 0 1px ${q.color}88` : 'none' }} />)}
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14, fontSize: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${keys.length}, 1fr)`, gap: 14, fontSize: 12 }}>
               {homes.map(h => <span key={h.g} style={{ display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}><span style={{ width: 10, height: 10, borderRadius: 2, background: GRIDS[h.g].homeColor }} />{GRIDS[h.g].name}<b style={{ marginLeft: 'auto', width: '4ch', textAlign: 'right' }}>{h.pct}%</b></span>)}
             </div>
           </section>
@@ -195,18 +200,18 @@ export default function Run({ stage, go, music, setMusic, week, fleet, answers, 
             <div className="seg" role="tablist" style={{ background: '#0E1B15', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)' }}>
               {[['events', 'Events'], ['prices', 'Prices'], ['preds', 'Predictions']].map(([k, l]) => <button key={k} role="tab" aria-selected={side === k} className={side === k ? 'on' : ''} onClick={() => setSide(k)}>{tr(l)}</button>)}
             </div>
-            {side === 'events' && EVENTS.map(e => (
+            {side === 'events' && events.map(e => (
               <button key={e.k} aria-pressed={!!ev[e.k]} className={`chip-btn ${ev[e.k] ? 'on' : ''}`} style={{ display: 'flex', gap: 10, alignItems: 'center', textAlign: 'left', minHeight: 50, color: '#EAF2EC' }} onClick={() => setEv(x => ({ ...x, [e.k]: !x[e.k] }))}>
                 <Icon d={e.icon} size={22} color="#F5B53D" /><span><b style={{ display: 'block', fontWeight: 600 }}>{tr(e.name)}</b><span className="muted" style={{ fontSize: 12 }}>{tr(e.desc)}</span></span>
               </button>
             ))}
             {side === 'prices' && (<>
-              <PriceChart series={GRID_KEYS.map(g => ({ name: GRIDS[g].name, color: GRIDS[g].line, values: s.grids[g].hist.P }))} />
-              <div className="muted small" style={{ display: 'flex', gap: 12 }}>{GRID_KEYS.map(g => <span key={g} style={{ color: GRIDS[g].line }}>— {GRIDS[g].name}</span>)}</div>
+              <PriceChart series={keys.map(g => ({ name: GRIDS[g].name, color: GRIDS[g].line, values: s.grids[g].hist.P }))} />
+              <div className="muted small" style={{ display: 'flex', gap: 12 }}>{keys.map(g => <span key={g} style={{ color: GRIDS[g].line }}>— {GRIDS[g].name}</span>)}</div>
             </>)}
             {side === 'preds' && (<>
-              {rows.map(r => (
-                <div key={r.q} style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 13, paddingBottom: 6, borderBottom: '1px solid #1B2E24' }}>
+              {rows.map((r, i) => (
+                <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 13, paddingBottom: 6, borderBottom: '1px solid #1B2E24' }}>
                   <span style={{ width: 24, textAlign: 'center', color: r.s === 'ok' ? '#8CC5F5' : r.s === 'no' ? '#F5A86E' : '#9DB3A6' }}>{r.s === 'ok' ? '✓' : r.s === 'no' ? '✗' : '…'}</span>
                   <span>{tr(r.q)}<span className="muted" style={{ display: 'block', fontSize: 12 }}>{tr(r.a)}</span></span>
                 </div>
@@ -229,8 +234,8 @@ export default function Run({ stage, go, music, setMusic, week, fleet, answers, 
             {ens.error && <p style={{ color: '#F5A86E' }}>{ens.error}</p>}
             {ens.grids && (<>
               <p className="muted" style={{ marginTop: 0 }}>{tr('{weeks} weeks · on average {mean} Red Alert hours a week (1 in 10 weeks had {p90} or more).', { weeks: ens.weeks, mean: ens.redHours.mean.toFixed(1), p90: ens.redHours.p90.toFixed(0) })}</p>
-              <div style={{ display: 'grid', gridTemplateColumns: stage.phone ? '1fr' : 'repeat(3, 1fr)', gap: 12 }}>
-                {GRID_KEYS.map(g => { const r = ens.grids[g]; return (
+              <div style={{ display: 'grid', gridTemplateColumns: stage.phone || solo ? '1fr' : 'repeat(3, 1fr)', gap: 12 }}>
+                {keys.map(g => { const r = ens.grids[g]; return (
                   <div key={g} className="inset" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
                     <b style={{ fontWeight: 600 }}>{GRIDS[g].name}</b>
                     <div className="small muted">{tr('P(n) from the runs (bars) vs master-equation steady state (outline)')}</div>

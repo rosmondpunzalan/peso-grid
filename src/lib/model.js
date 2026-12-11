@@ -87,13 +87,18 @@ export const EVENTS = [
   { k: 'cut',   name: 'Cut the HVDC links',    desc: 'Each grid goes it alone', icon: 'M13 2 4 14h7l-1 8 9-12h-7z' },
 ];
 
+// {grid} = the grid the price questions are about: Luzon, or the chosen grid in single-grid mode.
+// multi = compares or links grids, so it is left out in single-grid mode.
 export const QUESTIONS = [
-  { t: 'Which grid hits a Red Alert first?', tag: 'Supply vs demand', short: "Red Alert first", opts: ['Luzon', 'Visayas', 'Mindanao', 'None of them'] },
-  { t: "How high will Luzon's price go this week?", tag: 'Merit order', short: "Luzon's top price", opts: ['₱5 to ₱8', '₱8 to ₱14', '₱14 to ₱25', 'Hits the ₱32 cap'] },
-  { t: "Which plant sets Luzon's price at the 7 PM peak?", tag: 'Marginal plant', short: "Price setter at 7 PM", opts: ['Coal', 'Natural gas', 'Geothermal', 'Diesel'] },
-  { t: 'At the afternoon peak, which way does power flow on the Leyte–Luzon link?', tag: 'Interconnection', short: "HVDC flow direction", opts: ['Visayas → Luzon', 'Luzon → Visayas', 'No flow', 'Keeps switching'] },
-  { t: 'Which grid will be the most predictable (lowest entropy)?', tag: 'Entropy', short: "Most predictable grid", opts: ['Luzon', 'Visayas', 'Mindanao', 'About the same'] },
+  { t: 'Which grid hits a Red Alert first?', tag: 'Supply vs demand', short: "Red Alert first", multi: true, opts: ['Luzon', 'Visayas', 'Mindanao', 'None of them'] },
+  { t: "How high will {grid}'s price go this week?", tag: 'Merit order', short: "{grid}'s top price", opts: ['₱5 to ₱8', '₱8 to ₱14', '₱14 to ₱25', 'Hits the ₱32 cap'] },
+  { t: "Which plant sets {grid}'s price at the 7 PM peak?", tag: 'Marginal plant', short: "Price setter at 7 PM", opts: ['Coal', 'Natural gas', 'Geothermal', 'Diesel'] },
+  { t: 'At the afternoon peak, which way does power flow on the Leyte–Luzon link?', tag: 'Interconnection', short: "HVDC flow direction", multi: true, opts: ['Visayas → Luzon', 'Luzon → Visayas', 'No flow', 'Keeps switching'] },
+  { t: 'Which grid will be the most predictable (lowest entropy)?', tag: 'Entropy', short: "Most predictable grid", multi: true, opts: ['Luzon', 'Visayas', 'Mindanao', 'About the same'] },
 ];
+
+export const questionsFor = keys => QUESTIONS.filter(q => keys.length > 1 || !q.multi);
+export const priceGrid = keys => (keys.length > 1 ? 'luzon' : keys[0]);
 
 // Map projection used by src/data/ph-map.json
 export const toXY = (lon, lat) => [(lon - 116.8) * 52, (21.2 - lat) * 53.26];

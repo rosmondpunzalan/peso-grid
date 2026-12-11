@@ -17,7 +17,7 @@ const LINK_PATHS = { lv: ['M405.6 543.3L331.8 403.7', 'M331.8 403.7L405.6 543.3'
  * dots: [{x, y, r, color, opacity, ring}]  (x, y in map units from toXY)
  * rings: [{x, y, color}] free sites to highlight
  * flows: {lv, vm} MW, positive = towards Luzon / towards Visayas; omit to draw quiet dashed links
- * zoom: grid key to zoom into, or null for the whole country
+ * zoom: grid key to zoom into (hides the HVDC links, since that grid runs alone), or null for the whole country
  */
 export default function PhMap({ regions, dots = [], rings = [], flows, zoom = null, label }) {
   const vb = zoom ? BBOX[zoom] : [0, 0, map.width, map.height];
@@ -27,7 +27,7 @@ export default function PhMap({ regions, dots = [], rings = [], flows, zoom = nu
       {GRID_KEYS.map(g => (
         <path key={g} d={map.paths[g]} fill={regions[g].fill} stroke={regions[g].stroke} strokeWidth={regions[g].width ?? 1.4} />
       ))}
-      {['lv', 'vm'].map(l => {
+      {!zoom && ['lv', 'vm'].map(l => {
         const f = flows ? flows[l] : 0;
         const live = flows && Math.abs(f) >= 1;
         return (

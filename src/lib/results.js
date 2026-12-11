@@ -7,9 +7,9 @@ const r2 = x => Math.round(x * 100) / 100;
 
 // sim: the engine state after the week; rows: scored predictions; eventsSeen: event keys used during the week
 export function summarize(sim, rows, eventsSeen) {
-  const hours = sim.t;
+  const hours = sim.t, keys = Object.keys(sim.grids);
   const grids = {};
-  for (const g of GRID_KEYS) {
+  for (const g of keys) {
     const st = sim.grids[g], w = st.week, P = distribution(st.counts);
     grids[g] = {
       P: P.map(x => Math.round(x * 1000) / 1000),
@@ -22,9 +22,9 @@ export function summarize(sim, rows, eventsSeen) {
       dark: w.darkSum / hours,                // average share of homes without power
     };
   }
-  const totP = GRID_KEYS.reduce((a, g) => a + GRIDS[g].P, 0);
-  const homes = 1 - GRID_KEYS.reduce((a, g) => a + GRIDS[g].P * grids[g].dark, 0) / totP;
-  const peakGrid = GRID_KEYS.reduce((a, g) => (grids[g].max > grids[a].max ? g : a), 'luzon');
+  const totP = keys.reduce((a, g) => a + GRIDS[g].P, 0);
+  const homes = 1 - keys.reduce((a, g) => a + GRIDS[g].P * grids[g].dark, 0) / totP;
+  const peakGrid = keys.reduce((a, g) => (grids[g].max > grids[a].max ? g : a));
   return {
     v: 1, hours, red: sim.redHours, homes: Math.round(homes * 1000) / 10,
     events: [...eventsSeen], peak: { grid: peakGrid, price: grids[peakGrid].max, t: grids[peakGrid].maxAt },
@@ -32,10 +32,14 @@ export function summarize(sim, rows, eventsSeen) {
   };
 }
 
+// The grids in a result: all three, or just one after a single-grid week
+export const gridsIn = res => GRID_KEYS.filter(g => res.grids[g]);
+
 // Returns [English text, slots] for tr()
 export function headline(res) {
-  const worst = GRID_KEYS.reduce((a, g) => (res.grids[g].red > res.grids[a].red ? g : a), 'luzon');
-  const calm = GRID_KEYS.reduce((a, g) => (res.grids[g].H < res.grids[a].H ? g : a), 'luzon');
+  const keys = gridsIn(res);
+  const worst = keys.reduce((a, g) => (res.grids[g].red > res.grids[a].red ? g : a));
+  const calm = keys.reduce((a, g) => (res.grids[g].H < res.grids[a].H ? g : a));
   if (res.red === 0) return ['No Red Alerts all week'];
   if (worst === calm) return ['{grid} had a rough week', { grid: GRIDS[worst].name }];
   return ['{short} ran short, {calm} held steady', { short: GRIDS[worst].name, calm: GRIDS[calm].name }];

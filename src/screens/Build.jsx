@@ -9,11 +9,10 @@ const fmt = n => Math.round(n).toLocaleString('en-US');
 const marginColor = m => (m < 0 ? '#F5A86E' : m < 0.1 ? '#F5D33D' : '#8CC5F5');
 const REGION_TINT = { luzon: ['#2A2410', '#5C4712'], visayas: ['#102338', '#1B4166'], mindanao: ['#1F1838', '#3A2C66'] };
 
-export default function Build({ stage, go, music, setMusic, fleet, setFleet, mode, setMode, region, setRegion }) {
+export default function Build({ stage, go, music, setMusic, keys, fleet, setFleet, mode, setMode, region, setRegion }) {
   const tr = useT();
   const [tab, setTab] = useState(0);
   const [sel, setSel] = useState('geo'); // plant type whose sites are highlighted
-  const keys = mode === 'all' ? GRID_KEYS : [region];
 
   const setCount = (type, d) => {
     setSel(type);
@@ -69,7 +68,7 @@ export default function Build({ stage, go, music, setMusic, fleet, setFleet, mod
             <span style={{ width: 34, height: 34, borderRadius: 9, background: st.tint, display: 'grid', placeItems: 'center', flex: 'none' }}><Icon d={st.icon} color={st.color} /></span>
             <div style={{ fontSize: 12, lineHeight: 1.4 }}>
               <div><b style={{ fontSize: 13 }}>{tr('{type} sites:', { type: st.name })}</b> <span style={{ color: '#C3D4CA' }}>{tr(SITE_RULE[sel])}</span></div>
-              <div className="muted">{tr('Free slots:')} {GRID_KEYS.map(g => `${GRIDS[g].name} ${capOf(g, sel) - (fleet[g][sel] || 0)}`).join(' · ')}</div>
+              <div className="muted">{tr('Free slots:')} {keys.map(g => `${GRIDS[g].name} ${capOf(g, sel) - (fleet[g][sel] || 0)}`).join(' · ')}</div>
             </div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>

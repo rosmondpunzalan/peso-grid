@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { GRIDS, GRID_KEYS, STATES, PRICE_CAP } from '../lib/model.js';
-import { headline, eventNames, shareUrl } from '../lib/results.js';
+import { GRIDS, STATES, PRICE_CAP } from '../lib/model.js';
+import { headline, eventNames, gridsIn, shareUrl } from '../lib/results.js';
 import { Screen, Icon, pg } from '../components/ui.jsx';
 import { useT } from '../lib/i18n.js';
 
@@ -18,6 +18,7 @@ export default function Results({ stage, music, setMusic, res, shared, restart, 
   const timer = useRef(0);
   useEffect(() => () => clearTimeout(timer.current), []);
   const phone = stage.phone;
+  const keys = gridsIn(res), solo = keys.length === 1;
 
   const right = res.preds.filter(p => p[2] === 'ok').length;
   const events = eventNames(res.events).map(e => tr(e));
@@ -42,14 +43,14 @@ export default function Results({ stage, music, setMusic, res, shared, restart, 
   };
 
   return (
-    <Screen stage={stage} step={4} go={restart} back={back} music={music} setMusic={setMusic} tabs={['Summary', 'Grids', 'Predictions']} tab={tab} setTab={setTab}>
+    <Screen stage={stage} step={4} go={restart} back={back} music={music} setMusic={setMusic} tabs={['Summary', solo ? 'Grid' : 'Grids', 'Predictions']} tab={tab} setTab={setTab}>
       <main className="main" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
         <div style={{ width: '100%', maxWidth: 1080, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: phone ? 10 : 16 }}>
 
           <div className={pg(tab, 0)} style={{ textAlign: 'center' }}>
             <div className="label" style={{ color: '#F5B53D', letterSpacing: '0.12em' }}>{tr(shared ? 'SHARED RESULTS · {n} HOURS SIMULATED' : 'WEEK COMPLETE · {n} HOURS SIMULATED', { n: res.hours })}</div>
             <h1 style={{ margin: '6px 0 4px', fontSize: phone ? 26 : 34, fontWeight: 500, lineHeight: 1.15 }}>{tr(headline(res))}</h1>
-            <p className="muted" style={{ margin: 0, fontSize: 14 }}>{events.length ? events.join(', ') : tr('No events')} · {tr(res.events.includes('cut') ? 'grids cut off' : '3 grids linked by HVDC')}</p>
+            <p className="muted" style={{ margin: 0, fontSize: 14 }}>{events.length ? events.join(', ') : tr('No events')} · {solo ? tr('{grid} grid only', { grid: GRIDS[keys[0]].name }) : tr(res.events.includes('cut') ? 'grids cut off' : '3 grids linked by HVDC')}</p>
           </div>
 
           <div className={pg(tab, 0)} style={{ display: 'grid', gridTemplateColumns: phone ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)', gap: phone ? 10 : 12 }}>
@@ -62,8 +63,8 @@ export default function Results({ stage, music, setMusic, res, shared, restart, 
             ))}
           </div>
 
-          <div className={pg(tab, 1)} style={{ display: 'grid', gridTemplateColumns: phone ? '1fr' : 'repeat(3, 1fr)', gap: phone ? 10 : 12 }}>
-            {GRID_KEYS.map(g => {
+          <div className={pg(tab, 1)} style={{ display: 'grid', gridTemplateColumns: phone || solo ? '1fr' : 'repeat(3, 1fr)', gap: phone ? 10 : 12, ...(solo ? { width: '100%', maxWidth: 540, alignSelf: 'center' } : {}) }}>
+            {keys.map(g => {
               const r = res.grids[g];
               const flow = Math.abs(r.net) < 0.05 ? tr('none') : tr(r.net > 0 ? '{n} GWh in' : '{n} GWh out', { n: Math.abs(r.net).toFixed(1) });
               return (
@@ -79,7 +80,7 @@ export default function Results({ stage, music, setMusic, res, shared, restart, 
                     <span className="muted">{tr('Red Alert hours')}</span><b style={{ textAlign: 'right', color: r.red > 5 ? '#F5A86E' : '#8CC5F5' }}>{r.red} h</b>
                     <span className="muted">{tr('Average price')}</span><span style={{ textAlign: 'right' }}>₱{r.avg.toFixed(2)}</span>
                     <span className="muted">{tr('Highest price')}</span><span style={{ textAlign: 'right' }}>{peso(r.max)}</span>
-                    <span className="muted">{tr('Power shared')}</span><span style={{ textAlign: 'right' }}>{flow}</span>
+                    {!solo && <><span className="muted">{tr('Power shared')}</span><span style={{ textAlign: 'right' }}>{flow}</span></>}
                   </div>
                 </section>
               );
@@ -96,8 +97,8 @@ export default function Results({ stage, music, setMusic, res, shared, restart, 
               <span style={{ fontSize: 13, color: '#F5B53D', fontWeight: 600 }}>{tr('{n} of {total} right', { n: right, total: res.preds.length })}</span>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr' : 'repeat(2, 1fr)', columnGap: 24 }}>
-              {res.preds.map(([q, a, s]) => (
-                <div key={q} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, padding: '7px 0', borderBottom: '1px solid #1B2E24' }}>
+              {res.preds.map(([q, a, s], i) => (
+                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, padding: '7px 0', borderBottom: '1px solid #1B2E24' }}>
                   <span style={{ width: 24, height: 24, borderRadius: '50%', flex: 'none', display: 'grid', placeItems: 'center', background: MARK[s][1] }}><Icon d={MARK[s][0]} size={13} color={MARK[s][2]} width={3} /></span>
                   <span style={{ flex: 1, minWidth: 0 }}>{tr(q)}<span className="muted" style={{ display: 'block', fontSize: 12 }}>{tr(a)}</span></span>
                 </div>

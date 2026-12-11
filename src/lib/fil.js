@@ -26,7 +26,7 @@ export const FIL = {
   'Compare': 'Ihambing',
   'See the market state probabilities P(n), the entropy, and how your predictions held up.':
     'Tingnan ang mga probabilidad ng estado ng merkado P(n), ang entropy, at kung tumama ang mga hula mo.',
-  'Music': 'Musika', 'Music volume': 'Lakas ng musika', 'Sound effects': 'Mga sound effect', 'Soundtrack': 'Tugtog',
+  'Music': 'Musika', 'Music volume': 'Lakas ng musika', 'Soundtrack': 'Tugtog',
   'Calm lo-fi': 'Kalmadong lo-fi', 'Upbeat chiptune': 'Masiglang chiptune', 'OPM acoustic': 'OPM acoustic',
   'Default mode': 'Default na mode', 'Whole Philippines': 'Buong Pilipinas', 'Single grid': 'Isang grid',
   'Difficulty': 'Hirap ng laro', 'Easy': 'Madali', 'Normal': 'Katamtaman', 'Typhoon season': 'Panahon ng bagyo',
@@ -82,17 +82,18 @@ export const FIL = {
   'Over budget': 'Lampas sa badyet', 'Next: predictions →': 'Susunod: mga hula →',
 
   // Predict screen
-  'Q1 to 3': 'Tanong 1–3', 'Q4 to 6': 'Tanong 4–6', 'Lock in': 'I-lock',
+  'Q1 to 3': 'Tanong 1–3', 'Q4 to 6': 'Tanong 4–6', 'Questions': 'Mga tanong', 'Lock in': 'I-lock',
   'Make your predictions': 'Gawin ang iyong mga hula',
   'Lock these in before the week runs. You get scored against what the simulation actually does.':
     'I-lock ang mga ito bago tumakbo ang linggo. Ihahambing ang mga sagot mo sa aktuwal na mangyayari sa simulation.',
   'QUESTION {n}': 'TANONG {n}',
   'Which grid hits a Red Alert first?': 'Aling grid ang unang magre-Red Alert?',
-  "How high will Luzon's price go this week?": 'Gaano kataas aabot ang presyo sa Luzon ngayong linggo?',
-  "Which plant sets Luzon's price at the 7 PM peak?": 'Aling planta ang nagtatakda ng presyo sa Luzon sa peak na 7 PM?',
+  "How high will {grid}'s price go this week?": 'Gaano kataas aabot ang presyo sa {grid} ngayong linggo?',
+  "Which plant sets {grid}'s price at the 7 PM peak?": 'Aling planta ang nagtatakda ng presyo sa {grid} sa peak na 7 PM?',
   'At the afternoon peak, which way does power flow on the Leyte–Luzon link?': 'Sa peak sa hapon, saan dumadaloy ang kuryente sa Leyte–Luzon link?',
   'Which grid will be the most predictable (lowest entropy)?': 'Aling grid ang pinakamadaling hulaan (pinakamababang entropy)?',
   'How many Red Alert hours will the whole country get this week?': 'Ilang oras ng Red Alert ang mararanasan ng buong bansa ngayong linggo?',
+  'How many Red Alert hours will {grid} get this week?': 'Ilang oras ng Red Alert ang mararanasan ng {grid} ngayong linggo?',
   'Supply vs demand': 'Supply vs demand', 'Merit order': 'Merit order', 'Marginal plant': 'Marginal plant',
   'Interconnection': 'Interkoneksiyon', 'Entropy': 'Entropy', 'Bernoulli outages': 'Bernoulli outages',
   'None of them': 'Wala sa kanila', 'About the same': 'Halos pareho', 'No flow': 'Walang daloy', 'Keeps switching': 'Pabago-bago',
@@ -103,7 +104,7 @@ export const FIL = {
   'Lock in and run the week ▶': 'I-lock at patakbuhin ▶', 'Back to building': 'Bumalik sa pagtatayo',
 
   // Scored predictions (Run and Results screens)
-  'Red Alert first': 'Unang nag-Red Alert', "Luzon's top price": 'Pinakamataas na presyo sa Luzon', 'Price setter at 7 PM': 'Nagtakda ng presyo sa 7 PM',
+  'Red Alert first': 'Unang nag-Red Alert', "{grid}'s top price": 'Pinakamataas na presyo sa {grid}', "Luzon's top price": 'Pinakamataas na presyo sa Luzon' /* older share links */, 'Price setter at 7 PM': 'Nagtakda ng presyo sa 7 PM',
   'HVDC flow direction': 'Direksiyon ng daloy sa HVDC', 'Most predictable grid': 'Pinakamadaling hulaang grid', 'Red Alert hours': 'Oras ng Red Alert',
   'No answer given': 'Walang sagot', 'another plant': 'ibang planta',
   "You said {mine}. Checked at week's end.": 'Hula: {mine}. Susuriin sa dulo ng linggo.',
@@ -122,14 +123,15 @@ export const FIL = {
   'Cut the HVDC links': 'Putulin ang mga HVDC link', 'Each grid goes it alone': 'Kani-kaniya ang bawat grid',
 
   // Run screen
-  'Grids': 'Mga grid', 'Chart': 'Tsart', 'Events': 'Mga event', 'Prices': 'Presyo', 'Predictions': 'Mga hula',
+  'Grids': 'Mga grid', 'Grid': 'Grid', 'Chart': 'Tsart', 'Events': 'Mga event', 'Prices': 'Presyo', 'Predictions': 'Mga hula',
   'Day {d}': 'Araw {d}', 'See the results': 'Tingnan ang mga resulta', 'See results': 'Resulta', 'Resume': 'Ituloy', 'Pause': 'Ihinto muna',
   'Go back to your predictions? This week will be discarded, and a new one starts when you lock in again.':
     'Bumalik sa mga hula mo? Mawawala ang linggong ito, at magsisimula ang bago kapag nag-lock ka ulit.',
-  'Philippines, live': 'Pilipinas, live',
+  '{place}, live': '{place}, live',
+  '{grid} coloured by market state, with its plants': '{grid} na may kulay ayon sa estado ng merkado, kasama ang mga planta nito',
   'The three grids coloured by market state, with plants and power flows': 'Ang tatlong grid na may kulay ayon sa estado ng merkado, kasama ang mga planta at daloy ng kuryente',
   'power flow': 'daloy ng kuryente', 'tripped plant': 'nag-trip na planta',
-  'PH SUPPLY': 'SUPPLY NG PH', 'PH DEMAND': 'DEMAND NG PH', 'RED ALERT HOURS': 'ORAS NG RED ALERT', 'INTER-GRID FLOW': 'DALOY SA MGA GRID',
+  'SUPPLY': 'SUPPLY', 'DEMAND': 'DEMAND', 'PH SUPPLY': 'SUPPLY NG PH', 'PH DEMAND': 'DEMAND NG PH', 'RED ALERT HOURS': 'ORAS NG RED ALERT', 'INTER-GRID FLOW': 'DALOY SA MGA GRID',
   'Supply': 'Supply', 'Demand': 'Demand', 'Δ net': 'Δ net', 'Price': 'Presyo', '₱32 cap': '₱32 cap', 'cap': 'cap',
   'Supply vs demand, last 24 hours': 'Supply vs demand, huling 24 oras',
   'Supply and demand over the last 24 hours': 'Supply at demand sa huling 24 oras', 'Price per grid over the last 24 hours': 'Presyo ng bawat grid sa huling 24 oras',
@@ -158,7 +160,7 @@ export const FIL = {
   '{short} ran short, {calm} held steady': 'Kinapos ang {short}, nanatiling matatag ang {calm}',
   'SHARED RESULTS · {n} HOURS SIMULATED': 'IBINAHAGING RESULTA · {n} ORAS NA SIMULATION',
   'WEEK COMPLETE · {n} HOURS SIMULATED': 'TAPOS NA ANG LINGGO · {n} ORAS NA SIMULATION',
-  'grids cut off': 'putol ang koneksiyon ng mga grid', '3 grids linked by HVDC': '3 grid na konektado ng HVDC',
+  'grids cut off': 'putol ang koneksiyon ng mga grid', '3 grids linked by HVDC': '3 grid na konektado ng HVDC', '{grid} grid only': '{grid} grid lang',
   'PREDICTIONS': 'MGA HULA', 'right': 'tama', 'right, by the player': 'tama, ng naglaro',
   '{n}% of the week': '{n}% ng linggo',
   'HIGHEST PRICE': 'PINAKAMATAAS NA PRESYO', 'HOMES WITH POWER': 'BAHAY NA MAY KURYENTE', 'week average': 'average sa linggo',

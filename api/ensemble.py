@@ -3,6 +3,7 @@
 POST JSON:
   {"fleet": {"luzon": {"coal": 24, ...}, "visayas": {...}, "mindanao": {...}},
    "events": {"heat": true, ...}, "weeks": 1000, "seed": 1}
+Only the grids listed in "fleet" are simulated; a grid sent alone has no HVDC sharing.
 
 Runs many independent weeks at once (an ensemble), then for each grid returns
   - P(n): how often the market sat in each state n = 0..4 (deep shortage .. large surplus)
@@ -60,14 +61,15 @@ def share(ma, mb, lim):
 def simulate(fleet, ev, weeks, seed):
     rng = np.random.default_rng(seed)
     w = weeks
-    online = {g: {t: np.full(w, int(fleet[g].get(t, 0))) for t in TYPES} for g in KEYS}
-    states = {g: np.zeros((HOURS, w), dtype=int) for g in KEYS}
-    prices = {g: np.zeros((HOURS, w)) for g in KEYS}
+    keys = [g for g in KEYS if g in fleet]
+    online = {g: {t: np.full(w, int(fleet[g].get(t, 0))) for t in TYPES} for g in keys}
+    states = {g: np.zeros((HOURS, w), dtype=int) for g in keys}
+    prices = {g: np.zeros((HOURS, w)) for g in keys}
     red = np.zeros(w)
     for h in range(HOURS):
         hour = h % 24
         S, D, avail = {}, {}, {}
-        for g in KEYS:
+        for g in keys:
             avail[g] = {}
             for t, (unit, _, trip) in TYPES.items():
                 built = int(fleet[g].get(t, 0))
@@ -80,15 +82,15 @@ def simulate(fleet, ev, weeks, seed):
             S[g] = sum(avail[g].values()) if avail[g] else np.zeros(w)
             D[g] = GRIDS[g] * SHAPE[hour] * (1.08 if ev.get("heat") else 1) * (0.9 if ev.get("xmas") else 1) \
                 * (1 + NOISE * rng.standard_normal(w))
-        net = {g: np.zeros(w) for g in KEYS}
+        net = {g: np.zeros(w) for g in keys}
         open_ = 0.0 if ev.get("cut") else 1.0
         m = lambda g: S[g] + net[g] - D[g]
-        fvm = share(m("mindanao"), m("visayas"), LINK_VM * open_)
-        net["mindanao"] -= fvm; net["visayas"] += fvm
-        flv = share(m("visayas"), m("luzon"), LINK_LV * open_)
-        net["visayas"] -= flv; net["luzon"] += flv
+        for a, b, lim in (("mindanao", "visayas", LINK_VM), ("visayas", "luzon", LINK_LV)):
+            if a in net and b in net:
+                f = share(m(a), m(b), lim * open_)
+                net[a] -= f; net[b] += f
         any_red = np.zeros(w, dtype=bool)
-        for g in KEYS:
+        for g in keys:
             need = D[g] - net[g]
             price = np.full(w, CAP)
             acc = np.zeros(w)
@@ -145,12 +147,14 @@ def entropy(p):
 
 def analyse(body):
     fleet = body.get("fleet") or {}
+    if not any(g in fleet for g in KEYS):
+        raise ValueError("fleet must include at least one of: " + ", ".join(KEYS))
     ev = body.get("events") or {}
     weeks = int(min(max(int(body.get("weeks", 1000)), 10), 2000))
     seed = int(body.get("seed", 1))
     states, prices, red = simulate(fleet, ev, weeks, seed)
     out = {"weeks": weeks, "hours": HOURS, "redHours": {"mean": float(red.mean()), "p90": float(np.percentile(red, 90))}, "grids": {}}
-    for g in KEYS:
+    for g in states:
         s = states[g]
         pn = (np.bincount(s.ravel(), minlength=5) / s.size).tolist()
         alpha, beta = rates(s)

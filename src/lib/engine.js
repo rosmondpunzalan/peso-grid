@@ -24,9 +24,10 @@ export function availability(type, hour, ev) {
 }
 
 // fleet = { luzon: {solar: 10, ...}, visayas: {...}, mindanao: {...} }
-export function createSim(fleet) {
+// keys = the grids to simulate; one key = that grid runs alone, with no HVDC sharing
+export function createSim(fleet, keys = GRID_KEYS) {
   const sim = { t: 0, redHours: 0, flow: { lv: 0, vm: 0 }, grids: {} };
-  for (const g of GRID_KEYS) {
+  for (const g of keys) {
     const built = { ...fleet[g] };
     sim.grids[g] = { built, online: { ...built }, hist: { S: [], D: [], P: [] }, counts: [0, 0, 0, 0, 0], now: null,
       // running totals for the end-of-week results page
@@ -36,9 +37,9 @@ export function createSim(fleet) {
 }
 
 export function step(sim, ev = {}, keep = 24) {
-  const hour = sim.t % 24;
+  const hour = sim.t % 24, keys = Object.keys(sim.grids);
   const R = {};
-  for (const g of GRID_KEYS) {
+  for (const g of keys) {
     const st = sim.grids[g];
     const blocks = [];
     for (const t of TYPES) {
@@ -58,17 +59,18 @@ export function step(sim, ev = {}, keep = 24) {
   const open = ev.cut ? 0 : 1;
   const margin = g => R[g].S + R[g].net - R[g].D;
   const share = (a, b, lim) => {
+    if (!R[a] || !R[b]) return 0;
     const ma = margin(a), mb = margin(b);
     return ma >= mb ? Math.max(0, Math.min(lim, (ma - mb) / 2, ma)) : -Math.max(0, Math.min(lim, (mb - ma) / 2, mb));
   };
   const fvm = share('mindanao', 'visayas', LINKS.vm * open);
-  R.mindanao.net -= fvm; R.visayas.net += fvm;
+  if (fvm) { R.mindanao.net -= fvm; R.visayas.net += fvm; }
   const flv = share('visayas', 'luzon', LINKS.lv * open);
-  R.visayas.net -= flv; R.luzon.net += flv;
+  if (flv) { R.visayas.net -= flv; R.luzon.net += flv; }
   sim.flow = { lv: flv, vm: fvm };
 
   let anyRed = false;
-  for (const g of GRID_KEYS) {
+  for (const g of keys) {
     const r = R[g], st = sim.grids[g];
     const need = r.D - r.net;
     let price = PRICE_CAP, acc = 0;
