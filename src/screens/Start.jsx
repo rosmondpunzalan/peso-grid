@@ -98,7 +98,7 @@ export default function Start({ stage, go, music, setMusic, settings, setSetting
                 <p style={{ margin: 0 }}><b style={{ color: '#EAF2EC' }}>{tr('Made by Group 4')}</b> (Barajas, Damole, Nacague, Punzalan, Yap) - University of the Philippines Manila.</p>
                 <p style={{ margin: 0 }}><b style={{ color: '#EAF2EC' }}>{tr('Reference data:')}</b> {tr('Department of Energy (DOE) Power Statistics; IEMOP. In-game prices are simulated and are not actual WESM prices.')}</p>
                 <p style={{ margin: 0 }}><b style={{ color: '#EAF2EC' }}>{tr('Map outlines:')}</b> {tr('Natural Earth. Mindoro, Palawan and Masbate are off-grid in real life; the game treats them as part of the Luzon grid.')}</p>
-                <p style={{ margin: 0 }}><b style={{ color: '#EAF2EC' }}>{tr('Music:')}</b> [TRACK CREDITS]</p>
+                <p style={{ margin: 0 }}><b style={{ color: '#EAF2EC' }}>{tr('Music:')}</b> [Calm Lofi (VirtueXII) and Upbeat Chiptune (PlayOnLoop)]</p>
               </div>
             )}
           </section>
