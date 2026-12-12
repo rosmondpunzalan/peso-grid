@@ -6,6 +6,7 @@ import { Screen, Icon, pg } from '../components/ui.jsx';
 import PhMap from '../components/PhMap.jsx';
 import { SupplyDemandChart, PriceChart, Bars } from '../components/Charts.jsx';
 import { useT } from '../lib/i18n.js';
+import { runEnsemble as runEnsemble1000 } from '../lib/ensemble.js';
 
 const fmt = n => Math.round(n).toLocaleString('en-US');
 const sgn = n => (n > 0.5 ? '+' : n < -0.5 ? '−' : '') + fmt(Math.abs(n));
@@ -96,11 +97,10 @@ export default function Run({ stage, go, music, setMusic, keys: inPlay, week, fl
   const runEnsemble = async () => {
     setEns({ loading: true });
     try {
-      const r = await fetch('/api/ensemble', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fleet: Object.fromEntries(keys.map(g => [g, s.grids[g].built])), events: ev, weeks: 1000 }) });
-      if (!r.ok) throw new Error(tr('The API answered {status}', { status: r.status }));
-      setEns(await r.json());
+      const body = { fleet: Object.fromEntries(keys.map(g => [g, s.grids[g].built])), events: ev, weeks: 1000 };
+      setEns(await runEnsemble1000(body, () => setEns({ loading: true, browser: true })));
     } catch (e) {
-      setEns({ error: tr('{problem}. Locally, run "python dev_api.py" next to "npm run dev". On Vercel, check that api/ensemble.py deployed.', { problem: e.message }) });
+      setEns({ error: tr('The ensemble could not run: {problem}', { problem: e.message }) });
     }
   };
 
@@ -216,7 +216,7 @@ export default function Run({ stage, go, music, setMusic, keys: inPlay, week, fl
               <h2 style={{ fontSize: 24 }}>{tr('Ensemble analysis')}</h2>
               <button className="icon-btn" style={{ background: 'transparent' }} onClick={() => setEns(null)} aria-label={tr('Close')}><Icon d="M6 6l12 12M18 6 6 18" /></button>
             </div>
-            {ens.loading && <p>{tr('Running 1,000 simulated weeks on the Python backend…')}</p>}
+            {ens.loading && <p>{tr(ens.browser ? 'Running 1,000 simulated weeks with Python in your browser… The first run downloads Python, so it takes a little longer.' : 'Running 1,000 simulated weeks on the Python backend…')}</p>}
             {ens.error && <p style={{ color: '#F5A86E' }}>{ens.error}</p>}
             {ens.grids && (<>
               <p className="muted" style={{ marginTop: 0 }}>{tr('{weeks} weeks · on average {mean} Red Alert hours a week (1 in 10 weeks had {p90} or more).', { weeks: ens.weeks, mean: ens.redHours.mean.toFixed(1), p90: ens.redHours.p90.toFixed(0) })}</p>

@@ -143,9 +143,9 @@ export const FIL = {
   // Ensemble dialog
   'Ensemble analysis': 'Pagsusuri ng ensemble',
   'Running 1,000 simulated weeks on the Python backend…': 'Pinatatakbo ang 1,000 simulated na linggo sa Python backend…',
-  'The API answered {status}': 'Ang sagot ng API ay {status}',
-  '{problem}. Locally, run "python dev_api.py" next to "npm run dev". On Vercel, check that api/ensemble.py deployed.':
-    '{problem}. Kung lokal, patakbuhin ang "python dev_api.py" kasabay ng "npm run dev". Kung nasa Vercel, tiyaking na-deploy ang api/ensemble.py.',
+  'Running 1,000 simulated weeks with Python in your browser… The first run downloads Python, so it takes a little longer.':
+    'Pinatatakbo ang 1,000 simulated na linggo gamit ang Python sa iyong browser… Mas matagal ang unang takbo dahil dina-download pa ang Python.',
+  'The ensemble could not run: {problem}': 'Hindi tumakbo ang ensemble: {problem}',
   '{weeks} weeks · on average {mean} Red Alert hours a week (1 in 10 weeks had {p90} or more).':
     '{weeks} linggo · karaniwang {mean} oras ng Red Alert bawat linggo (1 sa 10 linggo ang umabot sa {p90} o higit pa).',
   'P(n) from the runs (bars) vs master-equation steady state (outline)': 'P(n) mula sa mga run (mga bar) vs steady state ng master equation (balangkas)',
