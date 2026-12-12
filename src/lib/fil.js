@@ -152,6 +152,11 @@ export const FIL = {
   'H = {h} (theory {theory}) · mean price ₱{price} · at cap {share}% of hours': 'H = {h} (teorya {theory}) · average na presyo ₱{price} · nasa cap sa {share}% ng mga oras',
   'Price histogram (₱/kWh bins)': 'Histogram ng presyo (mga bin na ₱/kWh)',
   '₱{from}–{to}: {n} hours': '₱{from}–{to}: {n} oras',
+  'P(n): how often each state happens': 'P(n): gaano kadalas ang bawat estado',
+  'Entropy H: 0 = always the same state, 1.61 = all five states equally often': 'Entropy H: 0 = laging iisang estado, 1.61 = pantay-pantay ang dalas ng limang estado',
+  'Share of hours': 'Bahagi ng mga oras', 'Hours': 'Mga oras',
+  'State n: 0 = deep shortage … 4 = large surplus': 'Estado n: 0 = matinding kakulangan … 4 = malaking sobra',
+  'Price, ₱/kWh (each bar starts at its label)': 'Presyo, ₱/kWh (nagsisimula ang bawat bar sa label nito)',
 
   // Results screen
   'Summary': 'Buod',

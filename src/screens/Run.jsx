@@ -4,7 +4,7 @@ import { createSim, step, distribution, entropy } from '../lib/engine.js';
 import { summarize, scoreRows } from '../lib/results.js';
 import { Screen, Icon, pg } from '../components/ui.jsx';
 import PhMap from '../components/PhMap.jsx';
-import { SupplyDemandChart, PriceChart, Bars } from '../components/Charts.jsx';
+import { SupplyDemandChart, PriceChart, Bars, Axes } from '../components/Charts.jsx';
 import { useT } from '../lib/i18n.js';
 import { runEnsemble as runEnsemble1000 } from '../lib/ensemble.js';
 
@@ -21,6 +21,9 @@ function track(sim, extra, ev) {
   if (h === 19) { extra.setter[p >= PRICE_CAP ? 'cap' : (TYPES.find(t => t.run === p)?.k || '?')] = (extra.setter[p >= PRICE_CAP ? 'cap' : (TYPES.find(t => t.run === p)?.k || '?')] || 0) + 1; }
   if (h === 15) extra.flow15 += Math.sign(Math.round(sim.flow.lv));
 }
+
+// Short count for an axis label: 950, 12k
+const compact = x => (x >= 1000 ? `${Math.round(x / 1000)}k` : `${x}`);
 
 // The right option for each question so far (null = not known yet, -1 = not one of the options)
 function findTruth(sim, extra) {
@@ -155,8 +158,10 @@ export default function Run({ stage, go, music, setMusic, keys: inPlay, week, fl
                     <span className="muted">{tr('Price')}</span><span style={{ textAlign: 'right', fontWeight: 700 }}>{n.price >= PRICE_CAP ? tr('₱32 cap') : `₱${n.price.toFixed(2)}`}</span>
                   </div>
                   <div style={{ borderTop: '1px solid #25392F', paddingTop: 8 }}>
-                    <div className="muted" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 4 }}><span>P(n)</span><span style={{ color: '#EAF2EC' }}>H = {entropy(p).toFixed(2)}</span></div>
-                    <Bars values={p} colors={STATES.map(x => x.color)} height={stage.phone ? 26 : 40} highlight={n.n} titles={STATES.map((x, i) => `${tr(x.name)} ${Math.round(p[i] * 100)}%`)} />
+                    <div className="muted" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 4 }}><span>{tr('P(n): how often each state happens')}</span><span style={{ color: '#EAF2EC' }} title={tr('Entropy H: 0 = always the same state, 1.61 = all five states equally often')}>{tr('Entropy')} H = {entropy(p).toFixed(2)}</span></div>
+                    <Axes ticks={STATES.map((_, i) => i)} yTitle={tr('Share of hours')} yTop={`${Math.round(Math.max(...p) * 100)}%`} xTitle={tr('State n: 0 = deep shortage … 4 = large surplus')}>
+                      <Bars values={p} colors={STATES.map(x => x.color)} height={stage.phone ? 26 : 40} highlight={n.n} titles={STATES.map((x, i) => `${tr(x.name)} ${Math.round(p[i] * 100)}%`)} />
+                    </Axes>
                   </div>
                 </section>
               );
@@ -225,17 +230,21 @@ export default function Run({ stage, go, music, setMusic, keys: inPlay, week, fl
                   <div key={g} className="inset" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
                     <b style={{ fontWeight: 600 }}>{GRIDS[g].name}</b>
                     <div className="small muted">{tr('P(n) from the runs (bars) vs master-equation steady state (outline)')}</div>
-                    <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: 60 }}>
-                      {r.P.map((v, i) => (
-                        <div key={i} style={{ flex: 1, height: '100%', position: 'relative' }}>
-                          <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: `${v * 100}%`, background: STATES[i].color, borderRadius: '3px 3px 0 0' }} />
-                          <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: `${r.steadyState[i] * 100}%`, border: '2px solid #EAF2EC', borderBottom: 0, borderRadius: '3px 3px 0 0' }} />
-                        </div>
-                      ))}
-                    </div>
+                    <Axes ticks={r.P.map((_, i) => i)} yTitle={tr('Share of hours')} yTop="100%" xTitle={tr('State n: 0 = deep shortage … 4 = large surplus')}>
+                      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: 60 }}>
+                        {r.P.map((v, i) => (
+                          <div key={i} style={{ flex: 1, height: '100%', position: 'relative' }}>
+                            <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: `${v * 100}%`, background: STATES[i].color, borderRadius: '3px 3px 0 0' }} />
+                            <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: `${r.steadyState[i] * 100}%`, border: '2px solid #EAF2EC', borderBottom: 0, borderRadius: '3px 3px 0 0' }} />
+                          </div>
+                        ))}
+                      </div>
+                    </Axes>
                     <div className="small">{tr('H = {h} (theory {theory}) · mean price ₱{price} · at cap {share}% of hours', { h: r.entropy.toFixed(2), theory: r.steadyEntropy.toFixed(2), price: r.price.mean.toFixed(2), share: Math.round(r.price.capShare * 100) })}</div>
                     <div className="small muted">{tr('Price histogram (₱/kWh bins)')}</div>
-                    <Bars values={r.price.counts} colors={r.price.counts.map((_, i) => (i >= r.price.counts.length - 1 ? '#F08A3C' : '#5AA9F0'))} height={40} titles={r.price.counts.map((c, i) => tr('₱{from}–{to}: {n} hours', { from: r.price.bins[i], to: r.price.bins[i + 1], n: c }))} />
+                    <Axes ticks={r.price.bins.slice(0, -1)} yTitle={tr('Hours')} yTop={compact(Math.max(...r.price.counts))} xTitle={tr('Price, ₱/kWh (each bar starts at its label)')}>
+                      <Bars values={r.price.counts} colors={r.price.counts.map((_, i) => (i >= r.price.counts.length - 1 ? '#F08A3C' : '#5AA9F0'))} height={40} titles={r.price.counts.map((c, i) => tr('₱{from}–{to}: {n} hours', { from: r.price.bins[i], to: r.price.bins[i + 1], n: c }))} />
+                    </Axes>
                   </div>); })}
               </div>
             </>)}

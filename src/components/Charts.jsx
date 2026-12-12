@@ -76,6 +76,24 @@ export function PriceChart({ series }) {
   );
 }
 
+// Axis frame for the small bar charts: y range at the left, one label under each bar, axis titles.
+// The tick row uses the same 4px gap as the bars so each label sits under its bar.
+export function Axes({ children, ticks = [], xTitle, yTitle, yTop, yBottom = '0' }) {
+  const label = { fontSize: 9, lineHeight: 1, color: '#9DB3A6' };
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+      {yTitle && <span style={{ ...label, fontSize: 10 }}>↑ {yTitle}</span>}
+      <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 4 }}>
+        <div style={{ ...label, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', textAlign: 'right' }}><span>{yTop}</span><span>{yBottom}</span></div>
+        <div style={{ borderLeft: '1px solid #3A5446', borderBottom: '1px solid #3A5446', padding: '2px 0 0 3px' }}>{children}</div>
+        <span />
+        <div style={{ display: 'flex', gap: 4, paddingLeft: 4 }}>{ticks.map((t, i) => <span key={i} style={{ ...label, flex: 1, minWidth: 0, textAlign: 'center', paddingTop: 2 }}>{t}</span>)}</div>
+      </div>
+      {xTitle && <span style={{ ...label, fontSize: 10, textAlign: 'center' }}>{xTitle} →</span>}
+    </div>
+  );
+}
+
 // Simple vertical bars for a probability distribution
 export function Bars({ values, colors, height = 40, highlight = -1, titles = [] }) {
   const mx = Math.max(...values, 1e-9);
